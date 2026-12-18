@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PD3 skill finder</title>
+<meta name="claude:search" content="An unofficial skill finder for PAYDAY 3 roles and skills. Search every skill by what it does, filter by goal, group, tag, cost and unlock, see which roles give skills free, and plan a build within your skill point budget. A dark red heist-themed tool with icon skill cards, an icon grid view by skill group and a build panel, like a talent tree planner or loadout builder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f0e9,#121114);--bg2:light-dark(#e8e2d6,#19171b);--card:light-dark(#fffdf8,#1f1d22);
+--ink:light-dark(#17151a,#ece8e0);--mut:light-dark(#5b5660,#a8a2ac);--line:light-dark(#d9d1c3,#322f37);
+--acc:light-dark(#b81b27,#ff545c);--head:light-dark(#a3161f,#5e0b12);--hink:#fff4ee;
+--g-Cunning:#7a5af5;--g-Firepower:#e8743b;--g-Logistics:#1f9e89;--g-Ordnance:#c9a227;--g-Survival:#2f80ed}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cost,.big{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:28px}h3{font-size:22px}
+a{color:inherit}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.scroll{overflow-x:auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button,select,input[type=search],input[type=number]{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 12px}
+button{cursor:pointer;font-weight:600}
+button:disabled{cursor:not-allowed;opacity:.55}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+
+header{background:var(--head);color:var(--hink)}
+header .wrap{display:grid;gap:12px}
+header p{margin:0;max-width:62ch;font-size:17px}
+header .note{font-size:14px;opacity:.85}
+header .stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:6px}
+header .stats div{display:grid}
+header .big{font-size:40px}
+header .stats span{font-size:14px;opacity:.85}
+
+.roles{background:var(--bg2)}
+.roles .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:14px}
+.roles .top p{margin:0;color:var(--mut)}
+#roles{display:flex;gap:12px;padding-bottom:8px;scroll-snap-type:x mandatory}
+.role{flex:0 0 260px;scroll-snap-align:start;text-align:start;display:grid;align-content:start;gap:6px;padding:14px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-weight:400}
+.role[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.role h3 small{display:block;font:600 13px Barlow,sans-serif;color:var(--acc)}
+.role p{margin:0;font-size:14px;color:var(--mut)}
+.role .perk{color:var(--ink)}
+
+.layout{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.layout{grid-template-columns:minmax(0,1fr) 340px}.build{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}#mbar{display:none!important}}
+.controls{display:grid;gap:12px}
+#q{width:100%;font-size:18px;min-height:52px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:40px;border-radius:999px;padding:0 14px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip span{opacity:.7;font-size:14px;margin-inline-start:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.row select{flex:1 1 150px}
+.row label{display:flex;align-items:center;gap:8px;min-height:44px}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc)}
+#inf{width:90px}
+.hint{font-size:14px;color:var(--mut);margin:0}
+#count{margin:18px 0 10px;font-weight:600}
+
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}
+.card{display:grid;grid-template-rows:auto auto 1fr auto auto;gap:8px;padding:16px;border-radius:12px;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--g)}
+.card.on{border-color:var(--acc);border-top-color:var(--g);box-shadow:0 0 0 1px var(--acc)}
+.card.lock{opacity:.72}
+.ch{display:flex;gap:12px;align-items:center}
+.ch h3{flex:1}
+.ico{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:10px;background:radial-gradient(circle at 50% 25%,color-mix(in srgb,var(--g,#8a8590) 60%,#1b1920),#121016 75%);border:1px solid color-mix(in srgb,var(--g,#8a8590) 50%,#000)}
+.ico img{width:80%;height:80%;display:block}
+.ico.s{width:30px;height:30px;border-radius:6px}
+.ico.xs{width:26px;height:26px;border-radius:5px}
+.ico.l{width:64px;height:64px;border-radius:12px;--g:var(--acc)}
+.view{display:flex;gap:0}
+.view button{border-radius:0;min-width:90px}
+.view button:first-child{border-radius:8px 0 0 8px}.view button:last-child{border-radius:0 8px 8px 0;margin-inline-start:-1px}
+.view button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.groups{display:grid;gap:26px}
+.igroup h3{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.igroup h3::before{content:"";width:12px;height:22px;border-radius:3px;background:var(--g)}
+.igroup h3 small{font:500 15px Barlow,sans-serif;color:var(--mut)}
+.igrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+.tile{display:grid;justify-items:center;align-content:start;gap:6px;padding:10px 6px;min-height:0;height:auto;border-radius:10px;font-weight:500;font-size:14px;line-height:1.2;text-align:center}
+.tile .ico{width:64px;height:64px}
+.tile.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tile.lock{opacity:.6}
+.tile small{color:var(--mut);font-size:13px}
+.tile.on small{color:var(--acc);font-weight:600}
+#pop{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:16px;background:rgb(0 0 0/.55)}
+#pop[hidden]{display:none}
+#pop .pbox{width:min(440px,100%);max-height:calc(100% - 32px);overflow:auto;display:grid;gap:10px}
+#pclose{justify-self:end;background:var(--card)}
+.rh{display:flex;gap:12px;align-items:center}
+.rh h3{flex:1}
+.perk{display:flex;gap:8px;align-items:start}
+.frs{display:flex;flex-wrap:wrap;gap:6px 12px;margin:0;padding:0;list-style:none;font-size:14px}
+.frs li{display:flex;align-items:center;gap:6px}
+.cost{font-size:22px;white-space:nowrap;color:var(--acc)}
+.cost small{font:500 13px Barlow,sans-serif;color:var(--mut)}
+.gname{margin:0;font-size:14px;color:var(--mut)}
+.gname b{color:var(--g);font-weight:600}
+.free{color:var(--ink);font-weight:600}
+.desc{margin:0}
+mark{background:light-dark(#ffe08a,#6b4f00);color:inherit;border-radius:3px;padding:0 2px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.tags li{font-size:13px;padding:2px 8px;border-radius:6px;background:var(--bg2)}
+.unl{margin:0;font-size:14px;color:var(--mut)}
+.unl b{color:var(--ink);font-weight:600}
+.unl .no{color:var(--acc)}
+.add{width:100%}
+.card.on .add{background:var(--acc);border-color:var(--acc);color:#fff}
+.empty{padding:28px;border:1px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut)}
+
+.build{display:grid;gap:14px;align-content:start;padding:18px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.build label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+.build select{width:100%}
+.meter{display:grid;gap:6px}
+.meter .big{font-size:34px}
+.meter .big small{font:500 15px Barlow,sans-serif;color:var(--mut)}
+.bar{height:10px;border-radius:6px;background:var(--bg2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--acc)}
+.bgroups{display:flex;height:6px;border-radius:4px;overflow:hidden;background:var(--bg2)}
+.bgroups i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mut)}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-inline-end:5px}
+.picked{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.picked li{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.picked .n{flex:1}
+.picked .c{color:var(--mut);font-size:14px}
+.picked button{min-height:36px;min-width:36px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
+.picked .fr .c{color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns>*{flex:1 1 120px}
+.btns a{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:var(--acc);color:#fff;font-weight:600;text-decoration:none;text-align:center;padding:0 12px}
+.imp{display:flex;gap:8px}.imp input{flex:1;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+#msg{min-height:1.4em;margin:0;font-size:14px;color:var(--acc)}
+#mbar{position:fixed;inset:auto 0 0 0;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-left,0px)) calc(10px + env(safe-area-inset-bottom,0px));background:var(--head);color:var(--hink);z-index:5}
+#mbar span{flex:1;font-weight:600}
+#mbar button{background:var(--hink);color:#5e0b12;border:0}
+footer{color:var(--mut);font-size:14px;padding-bottom:90px}
+footer p{max-width:70ch;margin:0 0 8px}
+@media(prefers-reduced-motion:no-preference){.card,.role{transition:border-color .15s,box-shadow .15s}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>PAYDAY 3 skill finder</h1>
+    <p>Search all of the new skills by what they actually do, see which roles hand them out free, and plan a build that fits your skill points.</p>
+    <div class="stats" id="stats"></div>
+    <p class="note">Unofficial fan tool. Skill data copied from the official Skills and Roles Simulator on paydaythegame.com, December 2026.</p>
+  </div>
+</header>
+
+<section class="band roles" aria-labelledby="rh">
+  <div class="wrap">
+    <div class="top"><h2 id="rh">Pick a role</h2><p>Each role has a perk and gives you some skills free. Tap one to use it in your build.</p></div>
+    <div id="roles" class="scroll"></div>
+  </div>
+</section>
+
+<main class="band">
+  <div class="wrap layout">
+    <div>
+      <div class="controls">
+        <label for="q" class="sr">Search skills</label>
+        <input id="q" type="search" placeholder="Search effects, names, tags or unlocks, for example armor or camera" autocomplete="off">
+        <div class="chips" id="goals" role="group" aria-label="Goals"></div>
+        <p class="hint">Goals match keywords in skill descriptions. They are not official categories.</p>
+        <div class="row">
+          <label for="grp" class="sr">Skill group</label><select id="grp"><option value="">All groups</option></select>
+          <label for="tag" class="sr">Tag</label><select id="tag"><option value="">Any tag</option></select>
+          <label for="cost" class="sr">Cost</label><select id="cost"><option value="">Any cost</option><option value="1-2">1 to 2 points</option><option value="3-3">3 points</option><option value="4-9">4 or more points</option></select>
+          <label for="unl" class="sr">Unlock type</label><select id="unl"><option value="">Any unlock</option><option>Infamy</option><option>Challenge</option><option>Crimebond</option></select>
+          <label for="sort" class="sr">Sort</label><select id="sort"><option value="match">Sort: best match</option><option value="cheap">Sort: cheapest first</option><option value="dear">Sort: most expensive first</option><option value="name">Sort: name</option><option value="inf">Sort: infamy unlock level</option></select>
+        </div>
+        <div class="row">
+          <label for="inf">Infamy level <input id="inf" type="number" min="1" max="150" inputmode="numeric"></label>
+          <label for="hidelock"><input id="hidelock" type="checkbox"> Hide skills locked at this level</label>
+          <label for="onlyfree"><input id="onlyfree" type="checkbox"> Only skills some role gives free</label>
+          <button id="reset" type="button">Reset filters</button>
+          <div class="view" role="group" aria-label="View"><button id="vcards" type="button">Cards</button><button id="vicons" type="button">Icons</button></div>
+        </div>
+      </div>
+      <p id="count" aria-live="polite"></p>
+      <div id="list" class="grid"></div>
+    </div>
+
+    <aside id="build" class="build" aria-labelledby="bh">
+      <h2 id="bh">Your build</h2>
+      <label for="role">Role<select id="role"></select></label>
+      <div class="meter" id="meter"></div>
+      <ul class="picked" id="picked"></ul>
+      <div class="btns">
+        <button id="undo" type="button">Undo</button>
+        <button id="clear" type="button">Clear skills</button>
+      </div>
+      <div class="btns">
+        <button id="copy" type="button">Copy build link</button>
+        <a id="open" href="https://www.paydaythegame.com/payday3/skills/">Open in official simulator</a>
+      </div>
+      <label for="imp">Load a build link from the official simulator</label>
+      <div class="imp"><input id="imp" type="text" placeholder="Paste link or code" autocomplete="off"><button id="load" type="button">Load</button></div>
+      <p id="msg" role="status"></p>
+    </aside>
+  </div>
+</main>
+
+<div id="pop" hidden role="dialog" aria-modal="true" aria-label="Skill details"><div class="pbox"><button id="pclose" type="button">Close</button><div id="pcard"></div></div></div>
+
+<div id="mbar"><span id="mtext"></span><button id="mgo" type="button">View build</button></div>
+
+<footer class="band">
+  <div class="wrap">
+    <p>Skill points by Infamy level, unlock text and role free skills all come from the official simulator's data file. Point totals ignore free role skills, as the simulator does.</p>
+    <p>PAYDAY is a trademark of its owners. This page isn't made or endorsed by them.</p>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+<script>
+{
+const D = window.SKILLINFO;
+const PRE = 'pd3_skill_perk_', SIM = 'https://www.paydaythegame.com/payday3/skills/#';
+// Skill points at each Infamy level, copied from the official simulator (index = level).
+const PTS = [null,
+  0,0,0,0,1,2,3,4,5,6, 6,7,7,8,8,9,9,10,10,11, 11,12,12,13,13,14,14,15,15,16,
+  16,17,17,18,18,19,19,20,20,21, 21,22,22,23,23,23,24,24,25,25, 26,26,27,27,28,28,28,29,29,30,
+  30,31,31,32,32,32,33,33,34,34, 34,35,35,36,36,36,37,37,38,38, 38,39,39,39,40,40,40,41,41,41,
+  42,42,42,43,43,43,44,44,44,45, 45,45,45,45,46,46,46,46,46,46, 46,47,47,47,47,47,47,47,47,48,
+  48,48,48,48,48,48,48,48,49,49, 49,49,49,49,49,49,49,49,50,50, 50,50,50,50,50,50,50,50,50,51];
+const MAXINF = PTS.length - 1;
+const GOALS = [
+  ['Stealth', /unmask|camera|civilian|guard|stealth|detect|suspicio|ecm|pager|radio|lockpick|keycard|search/i],
+  ['Armor and health', /armor|health|damage reduction|reduce.*damage|downed|revive|heal|immune|bleed/i],
+  ['Damage', /damage|critical|headshot|accuracy|stagger|kill/i],
+  ['Adrenaline', /adrenaline/i],
+  ['Ammo and supplies', /ammo|bag|consumable|pocket|capacity|carry/i],
+  ['Gadgets and throwables', /grenade|throw|turret|ecm|drone|knife|bola|snitch|jammer/i],
+  ['Hostages', /hostage|civilian|zip|trade/i],
+  ['Movement', /speed|sprint|faster|slide|vault|move/i],
+  ['Teamwork', /crew|crewmate|team|ally|allies|revive/i]
+];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = id => document.getElementById(id);
+
+const roles = D.roles, roleById = Object.fromEntries(roles.map(r => [r.id, r]));
+const skills = [];
+D.skillGroups.forEach((g, gi) => g.skills.forEach((s, i) => {
+  const ut = /^infamy/i.test(s.unlock) ? 'Infamy' : /^challenge/i.test(s.unlock) ? 'Challenge' : /^crimebond/i.test(s.unlock) ? 'Crimebond' : 'Other';
+  const freeWith = roles.filter(r => r.skills.includes(s.id)).map(r => r.name);
+  skills.push({ ...s, group: g.name, order: gi * 1000 + i, ut,
+    inf: +((s.unlock.match(/infamy level (\d+)/i) || [])[1] || 0),
+    unlockText: s.unlock.replace(/^[^:]*:\s*/, ''), freeWith,
+    hay: [s.name, s.desc, s.tags.join(' '), s.unlock, g.name, freeWith.join(' ')].join(' ').toLowerCase() });
+}));
+const byId = Object.fromEntries(skills.map(s => [s.id, s]));
+const groups = D.skillGroups.map(g => g.name);
+const tags = [...new Set(skills.flatMap(s => s.tags))].sort();
+
+// Sample starting build: the Hacker build from the link this tool was made with.
+const SAMPLE = { role: 5, inf: MAXINF, skills: ['above_suspicion','adrenaline_sprint','beast_of_burden','blend_in','cam_distortion','catapult','concealed_carry','drone_hijack','hall_pass','locksmith','plain_sight','radio_star','strong_armed','thrill_seeker','tool_count_1','tool_count_2'].map(x => PRE + x) };
+const FDEF = { q: '', goal: '', grp: '', tag: '', cost: '', unl: '', sort: 'match', hidelock: false, onlyfree: false, view: 'cards' };
+let popId = '';
+// Icons: white shapes from the official simulator, shown on a dark tile tinted by skill group.
+const ico = (dir, file, cls = '', g = '') => file ? `<span class="ico ${cls}"${g ? ` style="--g:var(--g-${esc(g)})"` : ''}><img src="img/${dir}/${encodeURIComponent(file)}" alt="" loading="lazy" width="48" height="48"></span>` : '';
+let st = structuredClone(SAMPLE), f = { ...FDEF }, hist = [];
+
+$('stats').innerHTML = [[skills.length, 'skills'], [roles.length, 'roles'], [groups.length, 'skill groups'], [PTS[MAXINF], 'points at max Infamy']]
+  .map(([n, l]) => `<div><b class="big">${n}</b><span>${l}</span></div>`).join('');
+$('grp').insertAdjacentHTML('beforeend', groups.map(g => `<option>${esc(g)}</option>`).join(''));
+$('tag').insertAdjacentHTML('beforeend', tags.map(t => `<option>${esc(t)}</option>`).join(''));
+$('role').innerHTML = '<option value="0">No role</option>' + roles.map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('');
+
+const freeSet = () => new Set(roleById[st.role]?.skills || []);
+const budget = () => PTS[Math.min(MAXINF, Math.max(1, st.inf | 0))] ?? 0;
+const used = () => { const fr = freeSet(); return st.skills.filter(id => !fr.has(id)).reduce((a, id) => a + (byId[id]?.cost || 0), 0); };
+const locked = s => s.ut === 'Infamy' && s.inf > st.inf;
+
+function tokens() { return f.q.toLowerCase().split(/\s+/).filter(Boolean); }
+function hl(text, toks) {
+  let h = esc(text);
+  if (!toks.length) return h;
+  const re = new RegExp('(' + toks.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  return h.split(/(<[^>]*>|&[a-z#0-9]+;)/i).map(p => /^(<|&)/.test(p) ? p : p.replace(re, '<mark>$1</mark>')).join('');
+}
+
+function filtered() {
+  const toks = tokens(), goal = GOALS.find(g => g[0] === f.goal);
+  const [lo, hi] = f.cost ? f.cost.split('-').map(Number) : [0, 99];
+  let out = skills.filter(s => toks.every(t => s.hay.includes(t))
+    && (!goal || goal[1].test(s.name + ' ' + s.desc + ' ' + s.tags.join(' ')))
+    && (!f.grp || s.group === f.grp) && (!f.tag || s.tags.includes(f.tag))
+    && s.cost >= lo && s.cost <= hi && (!f.unl || s.ut === f.unl)
+    && (!f.hidelock || !locked(s)) && (!f.onlyfree || s.freeWith.length));
+  const score = s => toks.reduce((a, t) => a + (s.name.toLowerCase().includes(t) ? 3 : 0) + (s.tags.join(' ').toLowerCase().includes(t) ? 2 : 0), 0);
+  const cmp = { match: (a, b) => score(b) - score(a) || a.order - b.order, cheap: (a, b) => a.cost - b.cost || a.name.localeCompare(b.name),
+    dear: (a, b) => b.cost - a.cost || a.name.localeCompare(b.name), name: (a, b) => a.name.localeCompare(b.name),
+    inf: (a, b) => (a.ut === 'Infamy' ? a.inf : 999) - (b.ut === 'Infamy' ? b.inf : 999) || a.name.localeCompare(b.name) }[f.sort] || ((a, b) => a.order - b.order);
+  return out.sort(cmp);
+}
+
+function card(s, toks, fr, left) {
+  const on = st.skills.includes(s.id) || fr.has(s.id), isFree = fr.has(s.id), lk = locked(s);
+  const btn = isFree ? `<button class="add" type="button" disabled>Free with ${esc(roleById[st.role].name)}</button>`
+    : on ? `<button class="add" type="button" data-id="${esc(s.id)}" aria-pressed="true">In build · remove</button>`
+    : s.cost > left ? `<button class="add" type="button" disabled>Needs ${s.cost - left} more point${s.cost - left > 1 ? 's' : ''}</button>`
+    : `<button class="add" type="button" data-id="${esc(s.id)}" aria-pressed="false">Add to build</button>`;
+  return `<article class="card${on ? ' on' : ''}${lk ? ' lock' : ''}" style="--g:var(--g-${esc(s.group)})">
+    <div class="ch">${ico('icons', s.icon)}<h3>${hl(s.name, toks)}</h3><span class="cost">${s.cost} <small>pt${s.cost > 1 ? 's' : ''}</small></span></div>
+    <p class="gname"><b>${esc(s.group)}</b>${s.freeWith.length ? ` · <span class="free">Free with ${esc(s.freeWith.join(', '))}</span>` : ''}</p>
+    <p class="desc">${hl(s.desc, toks)}</p>
+    ${s.tags.length ? `<ul class="tags">${s.tags.map(t => `<li>${hl(t, toks)}</li>`).join('')}</ul>` : '<span></span>'}
+    <p class="unl"><b>${esc(s.ut)}:</b> ${hl(s.unlockText, toks)}${lk ? ' <span class="no">· locked at your level</span>' : ''}</p>
+    ${btn}</article>`;
+}
+
+function renderList() {
+  const toks = tokens(), list = filtered(), fr = freeSet(), left = budget() - used();
+  $('count').textContent = `${list.length} of ${skills.length} skills` + (f.view === 'icons' ? ' · tap an icon for details' : '');
+  const icons = f.view === 'icons';
+  $('list').className = icons ? 'groups' : 'grid';
+  $('list').innerHTML = !list.length ? '<div class="empty">No skills match. Try fewer words or reset the filters.</div>'
+    : icons ? groups.map(g => [g, list.filter(s => s.group === g)]).filter(x => x[1].length).map(([g, ss]) => `<section class="igroup" style="--g:var(--g-${esc(g)})">
+        <h3>${esc(g)} <small>${ss.length} skills</small></h3>
+        <div class="igrid">${ss.map(s => { const on = st.skills.includes(s.id) || fr.has(s.id);
+          return `<button class="tile${on ? ' on' : ''}${locked(s) ? ' lock' : ''}" type="button" data-show="${esc(s.id)}">${ico('icons', s.icon)}<span>${hl(s.name, toks)}</span><small>${fr.has(s.id) ? 'Free' : on ? 'In build' : s.cost + ' pt' + (s.cost > 1 ? 's' : '')}</small></button>`; }).join('')}</div></section>`).join('')
+    : list.map(s => card(s, toks, fr, left)).join('');
+  $('vcards').setAttribute('aria-pressed', !icons); $('vicons').setAttribute('aria-pressed', icons);
+  if (popId) $('pcard').innerHTML = card(byId[popId], toks, fr, left);
+  $('goals').innerHTML = GOALS.map(([n, re]) => `<button class="chip" type="button" data-goal="${esc(n)}" aria-pressed="${f.goal === n}">${esc(n)}<span>${skills.filter(s => re.test(s.name + ' ' + s.desc + ' ' + s.tags.join(' '))).length}</span></button>`).join('');
+}
+
+function renderRoles() {
+  $('roles').innerHTML = roles.map(r => `<button class="role" type="button" data-role="${r.id}" aria-pressed="${st.role === r.id}">
+    <div class="rh">${ico('roles', r.icon, 'l')}<h3>${esc(r.name)}${r.unlock ? '<small>Crimebond unlock</small>' : ''}</h3></div>
+    <p class="perk">${ico('icons', r.perk?.icon, 'xs')}<span><b>${esc(r.perk?.name || '')}:</b> ${esc(r.perk?.desc || '')}</span></p>
+    <ul class="frs" aria-label="Free skills">${r.skills.map(id => byId[id]).filter(Boolean).map(s => `<li>${ico('icons', s.icon, 'xs', s.group)}${esc(s.name)}</li>`).join('')}</ul>
+    <p>${esc(r.desc)}</p></button>`).join('');
+}
+
+function renderBuild() {
+  const fr = freeSet(), u = used(), b = budget(), r = roleById[st.role];
+  $('role').value = String(st.role);
+  $('inf').value = st.inf;
+  const paid = st.skills.filter(id => byId[id] && !fr.has(id)).map(id => byId[id]);
+  const byG = groups.map(g => [g, paid.filter(s => s.group === g).reduce((a, s) => a + s.cost, 0)]).filter(x => x[1]);
+  $('meter').innerHTML = `<div class="big">${u} <small>of ${b} points used · Infamy ${st.inf}</small></div>
+    <div class="bar"><i style="width:${b ? Math.min(100, u / b * 100) : 0}%"></i></div>
+    ${byG.length ? `<div class="bgroups">${byG.map(([g, n]) => `<i style="width:${n / Math.max(u, b) * 100}%;background:var(--g-${esc(g)})" title="${esc(g)}: ${n}"></i>`).join('')}</div>
+    <div class="legend">${byG.map(([g, n]) => `<span style="--c:var(--g-${esc(g)})">${esc(g)} ${n}</span>`).join('')}</div>` : ''}
+    ${u > b ? '<p id="over" class="hint" style="color:var(--acc)">Over budget for this Infamy level.</p>' : ''}`;
+  const sorted = [...paid].sort((a, b) => a.order - b.order);
+  $('picked').innerHTML = (r ? r.skills.map(id => byId[id]).filter(Boolean).map(s => `<li class="fr" style="--g:var(--g-${esc(s.group)})">${ico('icons', s.icon, 's')}<span class="n">${esc(s.name)}</span><span class="c">free</span></li>`).join('') : '')
+    + (sorted.length ? sorted.map(s => `<li style="--g:var(--g-${esc(s.group)})">${ico('icons', s.icon, 's')}<span class="n">${esc(s.name)}</span><span class="c">${s.cost}</span><button type="button" data-rm="${esc(s.id)}" aria-label="Remove ${esc(s.name)}">×</button></li>`).join('')
+    : '<li><span class="n hint">No skills yet. Add some from the list.</span></li>');
+  $('undo').disabled = !hist.length;
+  const code = buildCode();
+  $('open').href = SIM + (code || '');
+  $('mtext').textContent = `${r ? r.name : 'No role'} · ${u} of ${b} pts · ${paid.length} skills`;
+}
+
+function buildCode() {
+  if (!window.LZString) return '';
+  const fr = freeSet();
+  const ids = st.skills.filter(id => !fr.has(id)).map(id => id.startsWith(PRE) ? id.slice(PRE.length) : id).sort();
+  return LZString.compressToEncodedURIComponent(`3|${st.role}|${ids.join(',')}`);
+}
+
+function render() { renderRoles(); renderList(); renderBuild(); save(); }
+function change(fn) { hist.push(JSON.stringify(st)); if (hist.length > 50) hist.shift(); fn(); render(); }
+function say(t) { $('msg').textContent = t; }
+function save() { try { localStorage.setItem('pd3-skill-finder', JSON.stringify({ st, f })); } catch (e) {} }
+
+function syncInputs() {
+  for (const k of ['q', 'grp', 'tag', 'cost', 'unl', 'sort']) $(k).value = f[k];
+  $('hidelock').checked = f.hidelock; $('onlyfree').checked = f.onlyfree;
+}
+
+// Events
+for (const k of ['q', 'grp', 'tag', 'cost', 'unl', 'sort']) $(k).addEventListener('input', () => { f[k] = $(k).value; renderList(); save(); });
+for (const k of ['hidelock', 'onlyfree']) $(k).addEventListener('change', () => { f[k] = $(k).checked; renderList(); save(); });
+$('goals').addEventListener('click', e => { const b = e.target.closest('[data-goal]'); if (!b) return; f.goal = f.goal === b.dataset.goal ? '' : b.dataset.goal; renderList(); save(); });
+$('reset').addEventListener('click', () => { f = { ...FDEF, view: f.view }; syncInputs(); renderList(); save(); });
+$('inf').addEventListener('change', () => { const v = Math.min(MAXINF, Math.max(1, parseInt($('inf').value, 10) || MAXINF)); change(() => { st.inf = v; }); });
+$('role').addEventListener('change', () => change(() => { st.role = +$('role').value; }));
+$('roles').addEventListener('click', e => { const b = e.target.closest('[data-role]'); if (b) change(() => { st.role = +b.dataset.role; }); });
+const toggle = e => {
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const id = b.dataset.id;
+  change(() => { st.skills = st.skills.includes(id) ? st.skills.filter(x => x !== id) : [...st.skills, id]; });
+};
+let popFrom = null;
+const openPop = (id, from) => { popId = id; popFrom = from; $('pop').hidden = false; renderList(); $('pclose').focus(); };
+const closePop = () => { if (!popId) return; popId = ''; $('pop').hidden = true; $('pcard').innerHTML = ''; const t = popFrom && document.querySelector(`[data-show="${CSS.escape(popFrom)}"]`); t?.focus(); };
+$('list').addEventListener('click', e => { const t = e.target.closest('[data-show]'); if (t) return openPop(t.dataset.show, t.dataset.show); toggle(e); });
+$('pcard').addEventListener('click', toggle);
+$('pclose').addEventListener('click', closePop);
+$('pop').addEventListener('click', e => { if (e.target === $('pop')) closePop(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') closePop(); });
+$('vcards').addEventListener('click', () => { f.view = 'cards'; renderList(); save(); });
+$('vicons').addEventListener('click', () => { f.view = 'icons'; renderList(); save(); });
+$('picked').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) change(() => { st.skills = st.skills.filter(x => x !== b.dataset.rm); }); });
+$('undo').addEventListener('click', () => { const p = hist.pop(); if (p) { st = JSON.parse(p); render(); say('Undone.'); } });
+$('clear').addEventListener('click', () => { if (st.skills.length) change(() => { st.skills = []; }); say('Skills cleared. Undo brings them back.'); });
+$('copy').addEventListener('click', async () => {
+  const code = buildCode();
+  if (!code) return say('The link library did not load, so links are unavailable.');
+  try { await navigator.clipboard.writeText(SIM + code); say('Build link copied.'); }
+  catch (e) { $('imp').value = SIM + code; $('imp').select(); say('Copy was blocked. The link is in the box above, selected.'); }
+});
+$('load').addEventListener('click', () => {
+  const raw = $('imp').value.trim(), code = raw.includes('#') ? raw.split('#').pop() : raw;
+  let txt = null;
+  try { txt = window.LZString ? LZString.decompressFromEncodedURIComponent(code) : null; } catch (e) {}
+  const m = txt && txt.match(/^(\d+)\|(\d+)\|([\w,]*)$/);
+  if (!m || m[1] !== '3') return say('That is not a build link this tool can read.');
+  const ids = m[3].split(',').filter(Boolean).map(x => byId[PRE + x] ? PRE + x : x).filter(id => byId[id]);
+  change(() => { st.role = roleById[+m[2]] ? +m[2] : 0; st.skills = ids; });
+  say(`Loaded ${ids.length} skills${roleById[st.role] ? ' with ' + roleById[st.role].name : ''}.`);
+});
+$('mgo').addEventListener('click', () => $('build').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+
+addEventListener('claude:export', e => e.detail.setRows('#list', skills.map(s => ({
+  Skill: s.name, Group: s.group, Cost: String(s.cost), Tags: s.tags.join(', '), Description: s.desc,
+  Unlock: s.unlock, 'Free with': s.freeWith.join(', '), 'In build': st.skills.includes(s.id) ? 'Yes' : ''
+}))));
+
+function start(data) {
+  let saved = data && data.st ? data : null;
+  if (!saved) { try { saved = JSON.parse(localStorage.getItem('pd3-skill-finder') || 'null'); } catch (e) {} }
+  if (saved?.st) { st = { ...SAMPLE, ...saved.st }; st.skills = (st.skills || []).filter(id => byId[id]); }
+  if (saved?.f) f = { ...FDEF, ...saved.f };
+  syncInputs(); render();
+}
+window.claude?.hot?.snapshot?.(() => ({ st, f }));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
