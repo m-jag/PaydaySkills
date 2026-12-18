@@ -267,7 +267,7 @@ const groups = D.skillGroups.map(g => g.name);
 const tags = [...new Set(skills.flatMap(s => s.tags))].sort();
 
 // Sample starting build: the Hacker build from the link this tool was made with.
-const SAMPLE = { role: 5, inf: MAXINF, skills: ['above_suspicion','adrenaline_sprint','beast_of_burden','blend_in','cam_distortion','catapult','concealed_carry','drone_hijack','hall_pass','locksmith','plain_sight','radio_star','strong_armed','thrill_seeker','tool_count_1','tool_count_2'].map(x => PRE + x) };
+const SAMPLE = { role: 0, inf: MAXINF, skills: [] };
 const FDEF = { q: '', goal: '', grp: '', tag: '', cost: '', unl: '', sort: 'match', hidelock: false, onlyfree: false, view: 'cards' };
 let popId = '';
 // Icons: white shapes from the official simulator, shown on a dark tile tinted by skill group.
